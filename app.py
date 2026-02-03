@@ -91,7 +91,40 @@ def process_excel_file(file_path):
 @app.route('/')
 def index():
     """Home page"""
-    return render_template('index.html')
+    return render_template('index.html', input_folder=DATA_INPUT_FOLDER, output_folder=DATA_OUTPUT_FOLDER)
+
+@app.route('/settings', methods=['GET', 'POST'])
+def settings():
+    """Settings page for folder configuration"""
+    global DATA_INPUT_FOLDER, DATA_OUTPUT_FOLDER
+    
+    if request.method == 'POST':
+        data = request.get_json()
+        new_input = data.get('input_folder', '').strip()
+        new_output = data.get('output_folder', '').strip()
+        
+        if not new_input or not new_output:
+            return jsonify({'error': 'Both folders must be specified'}), 400
+        
+        try:
+            os.makedirs(new_input, exist_ok=True)
+            os.makedirs(new_output, exist_ok=True)
+            
+            DATA_INPUT_FOLDER = new_input
+            DATA_OUTPUT_FOLDER = new_output
+            
+            return jsonify({
+                'success': True,
+                'input_folder': DATA_INPUT_FOLDER,
+                'output_folder': DATA_OUTPUT_FOLDER
+            })
+        except Exception as e:
+            return jsonify({'error': f'Error creating folders: {str(e)}'}), 500
+    
+    return jsonify({
+        'input_folder': DATA_INPUT_FOLDER,
+        'output_folder': DATA_OUTPUT_FOLDER
+    })
 
 @app.route('/upload', methods=['POST'])
 def upload_file():

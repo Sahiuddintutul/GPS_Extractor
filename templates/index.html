@@ -46,6 +46,24 @@
             font-size: 14px;
         }
         
+        .btn-settings {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-settings:hover {
+            background: #f0f0f0;
+            transform: rotate(20deg);
+        }
+        
         .upload-box {
             border: 2px dashed #667eea;
             border-radius: 8px;
@@ -205,10 +223,95 @@
             font-weight: bold;
         }
         
-        .processing {
+        .modal {
             display: none;
-            text-align: center;
-            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-header h2 {
+            color: #333;
+            margin: 0;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+        
+        .modal-close:hover {
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            font-family: monospace;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .modal-buttons button {
+            flex: 1;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
     </style>
 </head>
@@ -217,6 +320,7 @@
         <div class="header">
             <h1>🗺️ GPS Extractor</h1>
             <p>Upload Excel files and extract GPS coordinates</p>
+            <button class="btn-settings" id="settingsBtn" title="Configure folders">⚙️</button>
         </div>
         
         <div id="alert" class="alert"></div>
@@ -255,6 +359,37 @@
         </div>
     </div>
     
+    <!-- Settings Modal -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚙️ Folder Settings</h2>
+                <button class="modal-close" id="closeSettingsBtn">&times;</button>
+            </div>
+            
+            <div id="settingsAlert" class="alert"></div>
+            
+            <form id="settingsForm">
+                <div class="form-group">
+                    <label for="inputFolder">📁 Input Folder</label>
+                    <p style="font-size: 12px; color: #999; margin: 5px 0;">Where your files will be uploaded</p>
+                    <input type="text" id="inputFolder" placeholder="E.g., E:\GPS Data\Input" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="outputFolder">📁 Output Folder</label>
+                    <p style="font-size: 12px; color: #999; margin: 5px 0;">Where processed files will be saved</p>
+                    <input type="text" id="outputFolder" placeholder="E.g., E:\GPS Data\Output" required>
+                </div>
+                
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-secondary" id="cancelSettingsBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Settings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
     <script>
         const uploadBox = document.getElementById('uploadBox');
         const fileInput = document.getElementById('fileInput');
@@ -264,7 +399,96 @@
         const alert = document.getElementById('alert');
         const processing = document.getElementById('processing');
         
+        // Settings modal elements
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsModal = document.getElementById('settingsModal');
+        const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+        const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+        const settingsForm = document.getElementById('settingsForm');
+        const inputFolderInput = document.getElementById('inputFolder');
+        const outputFolderInput = document.getElementById('outputFolder');
+        const settingsAlert = document.getElementById('settingsAlert');
+        
         let selectedFile = null;
+        
+        // Load current folder settings
+        async function loadSettings() {
+            try {
+                const response = await fetch('/settings');
+                const data = await response.json();
+                inputFolderInput.value = data.input_folder;
+                outputFolderInput.value = data.output_folder;
+            } catch (error) {
+                console.error('Error loading settings:', error);
+            }
+        }
+        
+        // Load settings on page load
+        loadSettings();
+        
+        // Settings modal handlers
+        settingsBtn.addEventListener('click', () => {
+            loadSettings();
+            settingsModal.classList.add('active');
+        });
+        
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('active');
+        });
+        
+        cancelSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('active');
+        });
+        
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove('active');
+            }
+        });
+        
+        settingsForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const inputFolder = inputFolderInput.value.trim();
+            const outputFolder = outputFolderInput.value.trim();
+            
+            if (!inputFolder || !outputFolder) {
+                showSettingsAlert('Please fill in all fields', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        input_folder: inputFolder,
+                        output_folder: outputFolder
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showSettingsAlert('✓ Folders configured successfully!', 'success');
+                    setTimeout(() => {
+                        settingsModal.classList.remove('active');
+                        showAlert('✓ Folders updated! Ready to process files.', 'success');
+                    }, 1500);
+                } else {
+                    showSettingsAlert(data.error || 'Error saving settings', 'error');
+                }
+            } catch (error) {
+                showSettingsAlert(`Error: ${error.message}`, 'error');
+            }
+        });
+        
+        function showSettingsAlert(message, type) {
+            settingsAlert.textContent = message;
+            settingsAlert.className = `alert alert-${type}`;
+        }
         
         // Click to upload
         uploadBox.addEventListener('click', () => fileInput.click());
@@ -330,7 +554,7 @@
                     window.URL.revokeObjectURL(url);
                     document.body.removeChild(a);
                     
-                    showAlert('✓ File processed successfully! Check your downloads.', 'success');
+                    showAlert('✓ File processed successfully! Check your downloads and output folder.', 'success');
                     clearBtn.style.display = 'block';
                     uploadBox.style.display = 'none';
                     processBtn.style.display = 'none';
