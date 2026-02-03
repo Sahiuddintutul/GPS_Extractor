@@ -7,10 +7,16 @@ import traceback
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max file size
-app.config['UPLOAD_FOLDER'] = 'uploads'
 
-# Create uploads folder if it doesn't exist
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+# ===== CONFIGURE YOUR FOLDERS HERE =====
+# Change these paths to where you want to store your data
+DATA_INPUT_FOLDER = r'E:\GPS Data\Input'  # Change this to your input folder
+DATA_OUTPUT_FOLDER = r'E:\GPS Data\Output'  # Change this to your output folder
+# =======================================
+
+# Create folders if they don't exist
+os.makedirs(DATA_INPUT_FOLDER, exist_ok=True)
+os.makedirs(DATA_OUTPUT_FOLDER, exist_ok=True)
 
 def extract_gps_from_hyperlink(cell_value):
     """Extract GPS coordinates from Google Maps hyperlink formula or direct lat,long"""
@@ -102,28 +108,42 @@ def upload_file():
         if not file.filename.endswith(('.xlsx', '.xls')):
             return jsonify({'error': 'Only Excel files (.xlsx, .xls) are supported'}), 400
         
-        # Save uploaded file temporarily
-        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], file.filename)
-        file.save(temp_path)
+        # Save to input folder
+        input_path = os.path.join(DATA_INPUT_FOLDER, file.filename)
+        file.save(input_path)
         
         # Process the file
-        processed_file, count, error = process_excel_file(temp_path)
-        
-        # Delete temporary file
-        os.remove(temp_path)
+        processed_file, count, error = process_excel_file(input_path)
         
         if error:
+            # Clean up input file if error
+            try:
+                os.remove(input_path)
+            except:
+                pass
             return jsonify({'error': f'Processing error: {error}'}), 500
         
         if count == 0:
+            # Clean up input file if no coordinates found
+            try:
+                os.remove(input_path)
+            except:
+                pass
             return jsonify({'error': 'No GPS coordinates found in the file. Make sure the Location column (column I) contains GPS data.'}), 400
         
-        # Return the processed file
+        # Save to output folder
+        output_filename = f'processed_{file.filename}'
+        output_path = os.path.join(DATA_OUTPUT_FOLDER, output_filename)
+        
+        with open(output_path, 'wb') as f:
+            f.write(processed_file.getvalue())
+        
+        # Also send to download
         return send_file(
             processed_file,
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             as_attachment=True,
-            download_name=f'processed_{file.filename}'
+            download_name=output_filename
         )
         
     except Exception as e:
